@@ -92,7 +92,7 @@ def main() -> int:
     parser.add_argument("--split", default="", help="Optional existing splits.json path")
     parser.add_argument("--output", default="data/canonical_dataset", help="Output canonical dataset directory")
     parser.add_argument("--crop", type=_parse_crop, default=(54, 54, 970, 970), help="ROI crop bounds")
-    parser.add_argument("--image-size", type=int, default=128, help="Processing resolution")
+    parser.add_argument("--image-size", type=int, default=256, help="Processing resolution")
     parser.add_argument("--resize-filter", choices=["bilinear", "bicubic", "lanczos", "nearest"], default="bilinear", help="Resampling filter")
     parser.add_argument("--expect-count", type=int, default=100, help="Expected number of PNG images")
     parser.add_argument("--seed", type=int, default=42, help="Train/val split random seed")

@@ -1,101 +1,150 @@
 # ScafCheck-InfoGAN
 
-Code for training and auditing a physics-informed InfoGAN for two-dimensional bone scaffold generation. The evaluation covers soft connectivity, geometric validity, latent-code interventions and compliance surrogates. Raster metrics are geometric proxies, not finite-element or clinical validation.
+Code for training and auditing a physics-informed InfoGAN for 2D bone scaffold generation, covering soft connectivity penalties, geometric validity, latent-code interventions, and compliance surrogates. All connectivity, porosity, and permeability checks are 2D raster proxies rather than finite-element or clinical validation.
 
 ## Repository layout
 
 ```text
-configs/                 Training configurations
-data/canonical_dataset/  Images, density fields, labels and split manifests
-scripts/                 Training, evaluation and reporting entry points
-src/data/                Dataset loading and preprocessing
-src/models/              Generator, discriminator, Q network and surrogate
-src/losses/              Information, physics and alignment losses
-src/evaluation/          Evaluation protocol and confidence intervals
-src/xai/                 Controlled latent traversals and shared utilities
-src/utils/               Metrics and training state
-tests/                   Automated tests
+configs/                 Training and smoke-test YAML configurations
+data/canonical_dataset/  100 density fields (256x256 PNG + NPY), labels, and split manifests
+scripts/                 Training, evaluation, and paper table/figure entry points
+src/                     Data loading, models, losses, evaluation protocol, and XAI traversals
+tests/                   Automated test suite
 requirements.txt         Python dependencies
-SOURCE_MANIFEST.json     Source-file sizes and SHA-256 hashes
 ```
 
-The canonical dataset currently contains 100 images; the geometry-group split contains 60 training, 20 validation and 20 test images. The three original baseline configurations use a row split instead. Trained checkpoints and evaluation outputs are not included in this workspace and must be supplied or generated.
+The dataset contains 100 images grouped into 20 geometry groups (5 images per group). `data/canonical_dataset/splits_geometry_v1.json` defines the 12/4/4 geometry-group train/val/test split (60/20/20 images); the three baseline GANs use the ungrouped 80/20 row split (`seed=42`, `val_frac=0.2`). Trained checkpoints are not distributed with this repository and are generated from scratch below.
 
-## Setup
+## Setup and quick verification
 
-Run commands from the repository root using a Python environment with the dependencies in `requirements.txt`:
+Run all commands from the repository root using Python >= 3.10:
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-Select a PyTorch build appropriate for the available hardware. Full training is computationally expensive, especially with strict connectivity. Training automatically selects CUDA when available; evaluation defaults to CPU unless a device is specified.
+Select a PyTorch build matching your hardware (CUDA GPU is strongly recommended for full 50,000-iteration GAN training; CPU is sufficient for tests, audits, and evaluation).
 
-## Training
-
-First, pretrain the generator on synthetic topology fields. This writes `checkpoints/pretrain_generator.pt`; the GAN training script otherwise starts the generator from scratch if it cannot find a pretraining checkpoint.
-
-```bash
-python scripts/pretrain_generator.py
-```
-
-Example commands for the experiments described in the paper:
-
-```bash
-python scripts/train_gan.py --config configs/b0_baseline.yaml
-python scripts/train_gan.py --config configs/b0_baseline.yaml --run_name c2_recovery_w141 --per_dim_weights 1 4 1
-python scripts/train_gan.py --config configs/exp_align_c1_porosity.yaml
-python scripts/train_gan.py --config configs/exp_geometry_reference_recipe.yaml
-python scripts/train_gan.py --config configs/exp_strict_geom_sharp_fragments_50k.yaml
-```
-
-These configs specify 50,000 iterations and batch size 8. The last two use the geometry-group split, strict connectivity, EMA and lazy R1 regularisation. The recovery configuration adds binary-density and fragment penalties and changes the code-recovery and ranking weights. `exp_align_geometry.yaml` is another experimental configuration, not a substitute for the strict reference recipe above.
-
-The GAN script refuses to start a new run in a nonempty output directory. Use a distinct `--run_name` for a new run or `--resume` to resume a compatible checkpoint. The pretraining script writes to a fixed checkpoint path; preserve any existing file before rerunning it.
-
-Train row-split and geometry-group-split surrogate models with distinct checkpoint paths:
-
-```bash
-python scripts/train_surrogate.py --checkpoint checkpoints/surrogate.pth
-python scripts/train_surrogate.py --split_manifest data/canonical_dataset/splits_geometry_v1.json --checkpoint checkpoints/surrogate_geometry_grouped_normfix.pth
-```
-
-## Evaluation
-
-The connectivity fidelity audit uses the real images directly and does not require a GAN checkpoint:
-
-```bash
-python scripts/connectivity_fidelity.py
-```
-
-For each trained GAN, run the confidence-interval evaluation on its checkpoint. For example:
-
-```bash
-python scripts/evaluate_with_ci.py --checkpoint checkpoints/b0_baseline/b0_baseline_final.pth --config configs/b0_baseline.yaml
-```
-
-The default is 512 samples and the geometry-group test reference. For runs with EMA weights, evaluate the same checkpoint with `--generator raw` and `--generator ema`; the script writes separate output directories. Validity and span calculations use 4-connected components; the hard reference in the connectivity fidelity audit uses 8-connected components.
-
-For latent interventions, use random background codes as in the paper, then bootstrap the saved measurements:
-
-```bash
-python scripts/find_c_meaning.py --ckpt checkpoints/b0_baseline/b0_baseline_final.pth --config configs/b0_baseline.yaml --output_dir outputs/b0_baseline/code_meaning_random --base_mode random
-python scripts/intervention_ci.py --measurements outputs/b0_baseline/code_meaning_random/measurements.csv
-```
-
-Repeat with each model checkpoint and the appropriate config; use `--generator ema` for the EMA generator. To audit the trained surrogate checkpoints against parameter-only baselines and generate manuscript tables:
-
-```bash
-python scripts/eval_surrogate_baselines.py
-python scripts/build_paper_tables.py
-```
-
-The table and figure scripts expect specific run names and output paths; inspect their arguments and input paths when using other names. New training runs need not reproduce the paper's numerical results. Keep checkpoint, configuration, split and evaluation artifacts together for provenance.
-
-## Tests
+Run the test suite:
 
 ```bash
 python -m pytest
 ```
 
-Tests require `pytest` in addition to the packages in `requirements.txt`.
+Two tests in `tests/test_surrogate_r2.py` are skipped until `checkpoints/surrogate.pth` is trained, and one CUDA test in `tests/test_week1_data.py` is skipped when no GPU is present.
+
+Optional 500-iteration training smoke test:
+
+```bash
+python scripts/train_gan.py --config configs/b0_pilot.yaml
+```
+
+## Full reproduction
+
+### 1. Immediate audits (no training required)
+
+Reproduce the raw numbers for **Table I** (soft-vs-hard connectivity audit) and **Table IV** (parameter-only compliance baselines):
+
+```bash
+python scripts/connectivity_fidelity.py                   # -> Table I (outputs/connectivity_fidelity/report.json)
+python scripts/eval_surrogate_baselines.py --checkpoints  # -> Table IV baseline rows (outputs/surrogate_baselines/report.{json,md})
+```
+
+### 2. Pretraining and GAN training
+
+First pretrain the generator on procedural topology fields (`checkpoints/pretrain_generator.pt`):
+
+```bash
+python scripts/pretrain_generator.py
+```
+
+Next train the three baseline models (**Table II, Table III, Fig. 2, Fig. 3**) and the two strict-connectivity / recovery experiments (**Section VI-C, Table V**) for 50,000 iterations each:
+
+```bash
+# Baseline models (Table II, Table III, Fig. 2, Fig. 3)
+python scripts/train_gan.py --config configs/b0_baseline.yaml
+python scripts/train_gan.py --config configs/b0_baseline.yaml --run_name c2_recovery_w141 --per_dim_weights 1 4 1
+python scripts/train_gan.py --config configs/exp_align_c1_porosity.yaml
+
+# Strict-connectivity & recovery experiments (Section VI-C, Table V)
+python scripts/train_gan.py --config configs/exp_geometry_reference_recipe.yaml
+python scripts/train_gan.py --config configs/exp_strict_geom_sharp_fragments_50k.yaml
+```
+
+Notes:
+* All five configs set `loss.surr: 0.0`, so GAN training does not depend on surrogate checkpoints.
+* `train_gan.py` refuses to start in a non-empty output or checkpoint directory; pass a new `--run_name` or `--resume`.
+* `configs/exp_align_geometry.yaml` is an intermediate experimental config without EMA/R1, distinct from the strict reference recipe above.
+
+### 3. Compliance surrogates
+
+Train the row-split CNN (leakage diagnostic) and the geometry-group-split CNN (**Table IV**) using the exact checkpoint paths expected by the baseline audit script:
+
+```bash
+python scripts/train_surrogate.py --checkpoint checkpoints/surrogate.pth  # Table IV: CNN, row-split training
+python scripts/train_surrogate.py --split_manifest data/canonical_dataset/splits_geometry_v1.json --checkpoint checkpoints/surrogate_geometry_grouped_normfix.pth  # Table IV: CNN, group-split training
+```
+
+### 4. Evaluation, latent interventions, and paper outputs
+
+Evaluate generation validity, spanning, Q-MIG, and memorisation on 512 fixed latents (`n=512`, `latent_seed=20260911`):
+
+```bash
+# Table II metrics & Fig. 2 sample grids (outputs/<run>/eval_ci/test/fake_grid.png)
+python scripts/evaluate_with_ci.py --checkpoint checkpoints/b0_baseline/b0_baseline_final.pth
+python scripts/evaluate_with_ci.py --checkpoint checkpoints/c2_recovery_w141/c2_recovery_w141_final.pth
+python scripts/evaluate_with_ci.py --checkpoint checkpoints/exp_align_c1_porosity/exp_align_c1_porosity_final.pth
+
+# Section VI-C metrics for strict-connectivity and recovery runs (raw + EMA)
+python scripts/evaluate_with_ci.py --checkpoint checkpoints/exp_geometry_reference_recipe/exp_geometry_reference_recipe_final.pth --generator raw
+python scripts/evaluate_with_ci.py --checkpoint checkpoints/exp_geometry_reference_recipe/exp_geometry_reference_recipe_final.pth --generator ema
+python scripts/evaluate_with_ci.py --checkpoint checkpoints/exp_strict_geom_sharp_fragments_50k/exp_strict_geom_sharp_fragments_50k_final.pth --generator raw
+python scripts/evaluate_with_ci.py --checkpoint checkpoints/exp_strict_geom_sharp_fragments_50k/exp_strict_geom_sharp_fragments_50k_final.pth --generator ema
+```
+
+Note: only the last two configs enable EMA (`ema_decay: 0.995`); passing `--generator ema` to the three baseline checkpoints will raise an error.
+
+Run controlled one-code interventions (`32` inputs, random background codes) and bootstrap confidence intervals:
+
+```bash
+# Table III: latent interventions for the three baseline models
+python scripts/find_c_meaning.py --ckpt checkpoints/b0_baseline/b0_baseline_final.pth --config configs/b0_baseline.yaml --output_dir outputs/b0_baseline/code_meaning_random --base_mode random
+python scripts/intervention_ci.py --measurements outputs/b0_baseline/code_meaning_random/measurements.csv
+
+python scripts/find_c_meaning.py --ckpt checkpoints/c2_recovery_w141/c2_recovery_w141_final.pth --config configs/b0_baseline.yaml --output_dir outputs/c2_recovery_w141/code_meaning_random --base_mode random
+python scripts/intervention_ci.py --measurements outputs/c2_recovery_w141/code_meaning_random/measurements.csv
+
+python scripts/find_c_meaning.py --ckpt checkpoints/exp_align_c1_porosity/exp_align_c1_porosity_final.pth --config configs/exp_align_c1_porosity.yaml --output_dir outputs/exp_align_c1_porosity/code_meaning_random --base_mode random
+python scripts/intervention_ci.py --measurements outputs/exp_align_c1_porosity/code_meaning_random/measurements.csv
+```
+
+For the strict-connectivity and recovery runs (**Section VI-C**), evaluate both `raw` and `ema` using separate `--output_dir` paths (for example `code_meaning_random` and `code_meaning_random_ema`):
+
+```bash
+# Section VI-C: latent interventions (raw + EMA)
+python scripts/find_c_meaning.py --ckpt checkpoints/exp_geometry_reference_recipe/exp_geometry_reference_recipe_final.pth --config configs/exp_geometry_reference_recipe.yaml --generator raw --output_dir outputs/exp_geometry_reference_recipe/code_meaning_random --base_mode random
+python scripts/intervention_ci.py --measurements outputs/exp_geometry_reference_recipe/code_meaning_random/measurements.csv
+
+python scripts/find_c_meaning.py --ckpt checkpoints/exp_geometry_reference_recipe/exp_geometry_reference_recipe_final.pth --config configs/exp_geometry_reference_recipe.yaml --generator ema --output_dir outputs/exp_geometry_reference_recipe/code_meaning_random_ema --base_mode random
+python scripts/intervention_ci.py --measurements outputs/exp_geometry_reference_recipe/code_meaning_random_ema/measurements.csv
+
+python scripts/find_c_meaning.py --ckpt checkpoints/exp_strict_geom_sharp_fragments_50k/exp_strict_geom_sharp_fragments_50k_final.pth --config configs/exp_strict_geom_sharp_fragments_50k.yaml --generator raw --output_dir outputs/exp_strict_geom_sharp_fragments_50k/code_meaning_random --base_mode random
+python scripts/intervention_ci.py --measurements outputs/exp_strict_geom_sharp_fragments_50k/code_meaning_random/measurements.csv
+
+python scripts/find_c_meaning.py --ckpt checkpoints/exp_strict_geom_sharp_fragments_50k/exp_strict_geom_sharp_fragments_50k_final.pth --config configs/exp_strict_geom_sharp_fragments_50k.yaml --generator ema --output_dir outputs/exp_strict_geom_sharp_fragments_50k/code_meaning_random_ema --base_mode random
+python scripts/intervention_ci.py --measurements outputs/exp_strict_geom_sharp_fragments_50k/code_meaning_random_ema/measurements.csv
+```
+
+Finally, run the full surrogate audit and generate the LaTeX tables and figures used in the paper:
+
+```bash
+python scripts/eval_surrogate_baselines.py --overwrite  # -> Table IV (baselines + both CNNs)
+python scripts/build_paper_tables.py                    # -> paper/generated/{connectivity_table (Table I), generation_table (Table II), intervention_table (Table III), surrogate_table (Table IV)}.tex
+python scripts/make_paper_figures.py                    # -> paper/figures/samples.pdf (Fig. 2) & traversal.pdf (Fig. 3)
+```
+
+## Reproducibility notes
+
+* `scripts/connectivity_fidelity.py` and the parameter-only baselines in `scripts/eval_surrogate_baselines.py` are deterministic and reproduce the paper values directly from `data/canonical_dataset/`.
+* Training scripts set fixed random seeds (`seed=42`), but do not enforce deterministic CuDNN/CUDA algorithms. Retraining the 50,000-iteration GAN runs or 800-epoch CNN surrogates on different GPUs, drivers, or PyTorch versions may produce minor numerical differences from the paper tables while preserving the study conclusions.
+* `scripts/evaluate_with_ci.py` defaults to CPU and matches the training `batch_size=8` automatically because the discriminator includes a minibatch standard-deviation channel.

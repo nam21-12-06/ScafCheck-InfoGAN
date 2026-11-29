@@ -33,7 +33,6 @@ loss:
   pore: 1.5
   strut: 0.5
   smooth: 0.1
-  continuity: 0.1
   surr: 0.0
 surrogate:
   checkpoint: checkpoints/surrogate.pth

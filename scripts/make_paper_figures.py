@@ -81,10 +81,20 @@ def sweep(run: str, code: int, seed: int, n_steps: int):
     return values.numpy(), rho
 
 
+def _traversal_label(run: str, code: int, base: str) -> str:
+    metrics_path = ROOT / "outputs" / run / "eval_ci" / "test" / "metrics.json"
+    if metrics_path.exists():
+        metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+        r2_list = (metrics.get("q_recovery") or {}).get("cont_recovery_r2") or []
+        if code < len(r2_list) and r2_list[code] is not None:
+            return rf"{base} ($R^2_Q{{=}}{r2_list[code]:.2f}$)"
+    return base
+
+
 def traversal_figure(out: Path, seed: int, n_steps: int):
-    rows = [("b0_baseline", 1, r"B0, $c_2$ ($R^2_Q{=}0.05$)"),
-            ("b0_baseline", 2, r"B0, $c_3$ ($R^2_Q{=}1.00$)"),
-            ("c2_recovery_w141", 2, r"B0+$w_{c_2}{=}4$, $c_3$ ($R^2_Q{=}0.96$)")]
+    rows = [("b0_baseline", 1, _traversal_label("b0_baseline", 1, r"B0, $c_2$")),
+            ("b0_baseline", 2, _traversal_label("b0_baseline", 2, r"B0, $c_3$")),
+            ("c2_recovery_w141", 2, _traversal_label("c2_recovery_w141", 2, r"B0+$w_{c_2}{=}4$, $c_3$"))]
     fig, axes = plt.subplots(len(rows), n_steps, figsize=(7.0, 3.35))
     for r, (run, code, label) in enumerate(rows):
         values, rho = sweep(run, code, seed, n_steps)
