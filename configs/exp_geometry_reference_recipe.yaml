@@ -1,0 +1,60 @@
+data:
+  image_dir: data/canonical_dataset/images
+  csv_path: data/canonical_dataset/labels_kc.csv
+  image_size: 256
+  val_frac: 0.2
+  split_manifest: data/canonical_dataset/splits_geometry_v1.json
+  seed: 42
+model:
+  z_dim: 64
+  c_cat: 3
+  c_cont: 3
+  g_base_ch: 64
+  d_base_ch: 64
+  d_n_layers: 4
+  use_spectral_norm: true
+  minibatch_stddev: true
+  q_hidden_ch: 256
+train:
+  device: auto
+  total_iters: 50000
+  batch_size: 8
+  lr_g: 0.0001
+  lr_d: 0.0001
+  beta1: 0.5
+  beta2: 0.999
+  log_every: 100
+  ckpt_every: 5000
+  warmup_iters: 500
+  ema_decay: 0.995
+  r1_gamma: 0.5
+  r1_every: 16
+loss:
+  adv: 1.0
+  info_cat: 3.0
+  info_cont: 1.5
+  per_dim_weights:
+  - 4.0
+  - 4.0
+  - 4.0
+  conn: 1.0
+  pore: 1.5
+  strut: 0.5
+  smooth: 0.1
+  surr: 0.0
+  align_porosity: 0.0
+  property_align: 2.0
+  property_align_start_step: 0
+  property_align_mode: directional_connectivity
+  property_align_directional_axis: 0
+  property_align_anchor_frac: 0.25
+  connectivity_mode: strict
+surrogate:
+  checkpoint: checkpoints/surrogate.pth
+  freeze: true
+pretrain:
+  generator_checkpoint: checkpoints/pretrain_generator.pt
+io:
+  ckpt_dir: checkpoints/exp_geometry_reference_recipe
+  output_dir: outputs/exp_geometry_reference_recipe
+  log_dir: outputs/exp_geometry_reference_recipe/logs

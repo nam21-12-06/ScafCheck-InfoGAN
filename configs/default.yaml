@@ -1,0 +1,66 @@
+data:
+  image_dir: data/canonical_dataset/images
+  csv_path: data/canonical_dataset/labels_kc.csv
+  image_size: 256
+  val_frac: 0.2
+  seed: 42
+surrogate:
+  in_channels: 1
+  base_ch: 16
+  lr: 0.001
+  epochs: 200
+  batch_size: 16
+  checkpoint: checkpoints/surrogate.pth
+model:
+  z_dim: 64
+  c_cat: 3
+  c_cont: 3
+  g_base_ch: 64
+  d_base_ch: 64
+  d_n_layers: 4
+train:
+  batch_size: 16
+  total_iters: 10000
+  lr_g: 0.0002
+  lr_d: 0.0002
+  beta1: 0.5
+  beta2: 0.999
+  log_every: 200
+  ckpt_every: 1000
+  lambda_info_cat: 3.0
+  lambda_info_cont: 1.5
+  lambda_conn: 1.0
+  lambda_pore: 1.5
+  lambda_surr: 1.0
+  pretrain_ckpt: checkpoints/pretrain_generator.pt
+  surrogate_ckpt: checkpoints/surrogate.pth
+  final_ckpt: checkpoints/generator_final.pth
+pretrain:
+  n_iters: 5000
+  batch_size: 16
+  lr: 0.0002
+  n_synthetic: 2000
+ga:
+  pop_size: 100
+  n_generations: 200
+  crossover_rate: 0.8
+  mutation_rate: 0.05
+  mutation_sigma: 0.1
+  porosity_target: 0.6
+  porosity_eps: 0.03
+  penalty_alpha: 100.0
+fuzzy_ga:
+  pop_size: 100
+  n_generations: 200
+  porosity_target: 0.6
+  porosity_eps: 0.03
+  penalty_alpha: 100.0
+  stagnation_threshold: 0.001
+  convergence_patience: 50
+vae:
+  z_dim: 64
+  base_ch: 32
+  lr: 0.0002
+  n_iters: 10000
+  beta: 1.0
+  checkpoint: checkpoints/vae_baseline.pt

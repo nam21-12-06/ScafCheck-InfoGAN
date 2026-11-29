@@ -1,0 +1,40 @@
+# Python bytecode and test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment secrets
+.env
+.env.*
+
+# Generated checkpoints, logs, evaluations, and manuscript/packaging outputs
+checkpoints/
+outputs/
+paper/
+artifact/
+packages/
+logs/
+*.log
+
+# Internal course grading guideline (keep locally, exclude from Git)
+URA-Conf26-Guidelines.pdf

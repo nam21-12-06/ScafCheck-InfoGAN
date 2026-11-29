@@ -1,0 +1,46 @@
+data:
+  image_dir: data/canonical_dataset/images
+  csv_path: data/canonical_dataset/labels_kc.csv
+  image_size: 256
+  val_frac: 0.2
+  seed: 42
+model:
+  z_dim: 64
+  c_cat: 3
+  c_cont: 3
+  g_base_ch: 64
+  d_base_ch: 64
+  d_n_layers: 4
+  use_spectral_norm: true
+  minibatch_stddev: true
+  q_hidden_ch: 256
+train:
+  device: auto
+  total_iters: 500
+  batch_size: 8
+  lr_g: 0.0001
+  lr_d: 0.0001
+  beta1: 0.5
+  beta2: 0.999
+  log_every: 50
+  ckpt_every: 250
+  warmup_iters: 50
+loss:
+  adv: 1.0
+  info_cat: 3.0
+  info_cont: 1.5
+  conn: 1.0
+  pore: 1.5
+  strut: 0.5
+  smooth: 0.1
+  continuity: 0.1
+  surr: 0.0
+surrogate:
+  checkpoint: checkpoints/surrogate.pth
+  freeze: true
+pretrain:
+  generator_checkpoint: checkpoints/pretrain_generator.pt
+io:
+  ckpt_dir: checkpoints/b0_pilot
+  output_dir: outputs/b0_pilot
+  log_dir: outputs/b0_pilot/logs
