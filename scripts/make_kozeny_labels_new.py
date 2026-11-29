@@ -41,7 +41,7 @@ def main() -> int:
     parser.add_argument("--labels", default="data/canonical_dataset/labels.csv", help="Input canonical labels CSV path")
     parser.add_argument("--dataset", default="data/canonical_dataset/images", help="Cropped canonical images directory")
     parser.add_argument("--output", default="data/canonical_dataset/labels_kc.csv", help="Output NEW labels_kc.csv path")
-    parser.add_argument("--image-size", type=int, default=128, help="Processing image size")
+    parser.add_argument("--image-size", type=int, default=256, help="Processing image size")
     args = parser.parse_args()
 
     labels_path = ROOT / args.labels
@@ -78,7 +78,7 @@ def main() -> int:
         if npy_path.exists():
             rho = load_canonical_density(npy_path)
         else:
-            spec = DensityPreprocessingSpec(crop_xyxy=(0, 0, 128, 128), image_size=args.image_size)
+            spec = DensityPreprocessingSpec(crop_xyxy=(0, 0, args.image_size, args.image_size), image_size=args.image_size)
             rho = load_density_png(img_path, spec)
         k, eps, S = kozeny_carman(rho)
 

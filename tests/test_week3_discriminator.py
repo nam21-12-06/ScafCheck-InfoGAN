@@ -47,4 +47,4 @@ def test_T03_spectral_norm_applied():
 
 
     has_sn = hasattr(first_conv, 'weight_u') or hasattr(first_conv, 'weight_v') or hasattr(first_conv, 'weight_orig')
-    assert has_sn, "Spectral Norm chưa được áp dụng lên Conv2d layer!"
+    assert has_sn, "Spectral normalization is not applied to the first Conv2d layer"

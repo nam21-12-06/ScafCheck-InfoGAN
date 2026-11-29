@@ -40,27 +40,3 @@ pretrain:
   batch_size: 16
   lr: 0.0002
   n_synthetic: 2000
-ga:
-  pop_size: 100
-  n_generations: 200
-  crossover_rate: 0.8
-  mutation_rate: 0.05
-  mutation_sigma: 0.1
-  porosity_target: 0.6
-  porosity_eps: 0.03
-  penalty_alpha: 100.0
-fuzzy_ga:
-  pop_size: 100
-  n_generations: 200
-  porosity_target: 0.6
-  porosity_eps: 0.03
-  penalty_alpha: 100.0
-  stagnation_threshold: 0.001
-  convergence_patience: 50
-vae:
-  z_dim: 64
-  base_ch: 32
-  lr: 0.0002
-  n_iters: 10000
-  beta: 1.0
-  checkpoint: checkpoints/vae_baseline.pt

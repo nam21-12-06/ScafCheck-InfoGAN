@@ -1,41 +1,30 @@
-"""Tests surrogate r2 behavior."""
+"""Tests surrogate checkpoint metrics and validation R2."""
 
-import os
 from pathlib import Path
+import pytest
 import torch
 
 
 def test_surrogate_checkpoint_metrics():
-
-
     checkpoint_path = Path("checkpoints/surrogate.pth")
-
     if not checkpoint_path.exists():
-        return
+        pytest.skip("Trained surrogate checkpoint not found at checkpoints/surrogate.pth")
 
-    ckpt = torch.load(checkpoint_path, map_location="cpu")
+    ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
 
     assert "r2_comp" in ckpt, "Checkpoint is missing key 'r2_comp'"
     assert "r2_perm" in ckpt, "Checkpoint is missing key 'r2_perm'"
     assert "r2_avg" in ckpt, "Checkpoint is missing key 'r2_avg'"
 
-    r2_comp = ckpt["r2_comp"]
     r2_perm = ckpt["r2_perm"]
     r2_avg = ckpt["r2_avg"]
-
-    print(f"\n--- [Surrogate CNN Checkpoint Metrics] ---")
-    print(f"R^2 Compliance : {r2_comp:.4f}")
-    print(f"R^2 Permeability: {r2_perm:.4f}")
-    print(f"R^2 Average    : {r2_avg:.4f}")
 
     assert r2_perm >= 0.90, f"R^2 Permeability ({r2_perm:.4f}) did not achieve 0.90 threshold"
     assert r2_avg >= 0.75, f"R^2 Average ({r2_avg:.4f}) did not achieve 0.75 threshold"
 
 
 def test_surrogate_empirical_evaluation():
-
     from sklearn.metrics import r2_score
-    import numpy as np
     from src.models.surrogate import FEMSurrogate
     from src.data.dataset import build_dataloader
 
@@ -43,8 +32,10 @@ def test_surrogate_empirical_evaluation():
     csv_path = Path("data/canonical_dataset/labels_kc.csv")
     img_dir = Path("data/canonical_dataset/images")
 
-    if not checkpoint_path.exists() or not csv_path.exists() or not img_dir.exists():
-        return
+    if not checkpoint_path.exists():
+        pytest.skip("Trained surrogate checkpoint not found at checkpoints/surrogate.pth")
+    if not csv_path.exists() or not img_dir.exists():
+        pytest.skip("Canonical dataset not found in data/canonical_dataset/")
 
     device = torch.device("cpu")
     ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)

@@ -1,8 +1,8 @@
 {
   "format_version": "2.0.0",
   "created_utc": "2026-10-07T17:33:31.239406+00:00",
-  "source_root": "D:\\dath\\PI-InfoGAN-with-XAI-and-Fuzzy-GA-Latent-Optimization-for-Bone-Scaffold-Compliance-Minimization\\data\\scaffold_dataset",
-  "source_labels": "D:\\dath\\PI-InfoGAN-with-XAI-and-Fuzzy-GA-Latent-Optimization-for-Bone-Scaffold-Compliance-Minimization\\data\\labels.csv",
+  "source_root": "data/scaffold_dataset",
+  "source_labels": "data/labels.csv",
   "source_split_sha256": "f526de43e829f498c568c3a836d398d8902d7e735c839389a67ab842bb8e795a",
   "preprocessing": {
     "source_solid_is_bright": true,
